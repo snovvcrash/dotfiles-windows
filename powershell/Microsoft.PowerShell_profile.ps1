@@ -41,6 +41,37 @@ if ($host.Name -eq 'ConsoleHost')
         }
     }
 
+    # -- WT: same-directory new tabs ---------------------------------------
+    # 1) Report the CWD to WT on every prompt (OSC 9;9) - makes Duplicate Tab
+    #    (Ctrl+Shift+D) and duplicate split panes open here:
+    #    learn.microsoft.com/windows/terminal/tutorials/new-tab-same-directory
+    # 2) Track the last CWD in a file and cd into it at tab startup - WT's
+    #    plain + button always opens the profile's startingDirectory (not
+    #    remappable), so this makes + land in the same directory too.
+    $global:__WtBasePrompt = $function:prompt
+    function global:prompt {
+        $loc = $ExecutionContext.SessionState.Path.CurrentLocation
+        $out = ''
+        if ($loc.Provider.Name -eq 'FileSystem') {
+            $out += "$([char]27)]9;9;`"$($loc.ProviderPath)`"$([char]27)\"
+            try {
+                Set-Content -Path (Join-Path $env:LOCALAPPDATA 'wt-last-cwd') `
+                    -Value $loc.ProviderPath -ErrorAction Stop
+            } catch { }
+        }
+        $out += & $global:__WtBasePrompt
+        $out
+    }
+    if ($env:WT_SESSION) {
+        $wtLastCwd = Join-Path $env:LOCALAPPDATA 'wt-last-cwd'
+        if (Test-Path $wtLastCwd) {
+            $wtTarget = (Get-Content $wtLastCwd -Raw).Trim()
+            if ($wtTarget -and (Test-Path -LiteralPath $wtTarget)) {
+                Set-Location -LiteralPath $wtTarget
+            }
+        }
+    }
+
     # ^C is cancel line
     Set-PSReadLineKeyHandler -Key 'Ctrl+c','Ctrl+с' -Function CancelLine
     # ^D is exit
@@ -50,7 +81,7 @@ if ($host.Name -eq 'ConsoleHost')
     # ^E is go to the end of line
     Set-PSReadLineKeyHandler -Key 'Ctrl+e','Ctrl+у','Shift+Ctrl+у' -Function EndOfLine
 
-    # Cursor is not blinking
+    # Cursor is solid and not blinking
     Set-PSReadLineOption -ExtraPromptLineCount 0
     [Console]::Write("`e[2 q")
 
@@ -61,8 +92,34 @@ if ($host.Name -eq 'ConsoleHost')
     Import-Module PSFzf
     $env:FZF_DEFAULT_OPTS = '--no-height'
 
-    # Override PSReadLine's history search
-    Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
+    # Override PSFzf's history search
+    function Invoke-FzfHistoryClean {
+        $line = $null; $cursor = 0
+        [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+        $hist = (Get-PSReadLineOption).HistorySavePath
+        if (-not (Test-Path $hist)) { return }
+        $all = [System.IO.File]::ReadAllLines($hist)
+        $seen = @{}
+        $items = New-Object System.Collections.Generic.List[string]
+        for ($i = $all.Count - 1; $i -ge 0; $i--) {
+            $l = $all[$i].TrimEnd()
+            if ($l.Length -eq 0 -or $seen.ContainsKey($l)) { continue }
+            $seen[$l] = $true
+            $items.Add($l)
+        }
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $n = 0
+        $sel = $items | ForEach-Object {
+            $_
+            if ((++$n % 200) -eq 0 -and $sw.ElapsedMilliseconds -lt 500) { Start-Sleep -Milliseconds 40 }
+        } | fzf --query="$line" --scheme=history --bind=ctrl-r:toggle-sort
+        if ($LASTEXITCODE -eq 0 -and $sel) {
+            [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, "$sel")
+        }
+    }
+    Set-PSReadLineKeyHandler -Key 'Ctrl+r' -ScriptBlock { Invoke-FzfHistoryClean }
+    Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t'
+
     # Cyrillic twins for the same physical keys under RU
     Set-PSReadLineKeyHandler -Key 'Ctrl+е','Shift+Ctrl+е' -ScriptBlock { Invoke-FzfPsReadlineHandlerProvider }
     Set-PSReadLineKeyHandler -Key 'Ctrl+к','Shift+Ctrl+к' -ScriptBlock { Invoke-FzfPsReadlineHandlerHistory }
