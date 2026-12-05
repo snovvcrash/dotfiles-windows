@@ -207,6 +207,9 @@ Set-Alias -Name ga -Value GitAdd
 Function GitDiff {git diff $args}
 Set-Alias -Name gd -Value GitDiff
 
+Function GitLog {git log --pretty=format:'%C(yellow)%h %C(red)%ad%C(green)%d %C(reset)%s %C(blue)[%an]' --graph --date=short}
+Set-Alias -Name glo -Value GitLog
+
 # Sublime Text
 
 Function SublText {subl $args}
