@@ -67,7 +67,7 @@ dotfiles-windows
 ## Fixes
 
 * [Anakin-bb8/Washed out Cursor Fix](https://github.com/Anakin-bb8/washed-out-cursor-fix) · [Thread](https://www.reddit.com/r/AMDHelp/comments/zfp6oh/windows_10_cursor_appears_washed_out_since/)
-* [vrubleg/soundkeeper](https://github.com/vrubleg/soundkeeper) · [Sound Keeper — VEG.BY](https://veg.by/ru/projects/soundkeeper/)
+* [vrubleg/soundkeeper](https://github.com/vrubleg/soundkeeper) · [Sound Keeper](https://veg.by/ru/projects/soundkeeper/)
 
 ## Other
 
