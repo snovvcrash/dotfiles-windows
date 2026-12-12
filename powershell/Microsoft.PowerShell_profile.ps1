@@ -194,6 +194,29 @@ if ($host.Name -eq 'ConsoleHost')
     }
 }
 
+# -- Cmdlets -------------------------------------------------------------------
+
+function Restart-Process {
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory, ValueFromPipeline, Position = 0)]
+        [string[]]$Name
+    )
+    process {
+        foreach ($n in $Name) {
+            $n = $n -replace '\.exe$', ''
+            foreach ($p in Get-Process -Name $n -ErrorAction SilentlyContinue) {
+                $path = $p.Path
+                if ($PSCmdlet.ShouldProcess("$($p.Name) ($($p.Id))", 'Restart')) {
+                    $p | Stop-Process -Force
+                    $p.WaitForExit(5000) | Out-Null
+                    if ($path) { Start-Process -FilePath $path }
+                }
+            }
+        }
+    }
+}
+
 # -- Aliases -------------------------------------------------------------------
 
 # Git
