@@ -67,6 +67,7 @@ dotfiles-windows
 ## Fixes
 
 * [Anakin-bb8/Washed out Cursor Fix](https://github.com/Anakin-bb8/washed-out-cursor-fix) · [Thread](https://www.reddit.com/r/AMDHelp/comments/zfp6oh/windows_10_cursor_appears_washed_out_since/)
+* [Sound Keeper - Prevents SPDIF/HDMI/Bluetooth digital audio playback devices from sleeping](https://veg.by/ru/projects/soundkeeper/)
 
 ## Other
 
