@@ -192,6 +192,26 @@ if ($host.Name -eq 'ConsoleHost')
             '{0,6}  {1}' -f ($start + $i), $lines[$i]
         }
     }
+
+    # -- ArgumentCompleter ---------------------------------------------------------
+    function Get-SSHHosts {
+        $configFile = "$env:USERPROFILE\.ssh\config"
+        if (Test-Path $configFile) {
+            Get-Content $configFile | 
+                Select-String -Pattern "^Host\s+(.+)$" | 
+                ForEach-Object { $_.Matches.Groups[1].Value.Split(' ') } |
+                Where-Object { $_ -notmatch '[*?]' } |
+                Sort-Object -Unique
+        }
+    }
+
+    Register-ArgumentCompleter -CommandName ssh, scp, sftp -Native -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        $hosts = Get-SSHHosts
+        $hosts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
+    }
 }
 
 # -- Cmdlets -------------------------------------------------------------------
@@ -200,18 +220,36 @@ function Restart-Process {
     [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory, ValueFromPipeline, Position = 0)]
-        [string[]]$Name
+        [string[]]$Name,
+
+        [switch]$Force,
+
+        [int]$TimeoutSec = 5
     )
     process {
         foreach ($n in $Name) {
             $n = $n -replace '\.exe$', ''
             foreach ($p in Get-Process -Name $n -ErrorAction SilentlyContinue) {
                 $path = $p.Path
-                if ($PSCmdlet.ShouldProcess("$($p.Name) ($($p.Id))", 'Restart')) {
-                    $p | Stop-Process -Force
-                    $p.WaitForExit(5000) | Out-Null
-                    if ($path) { Start-Process -FilePath $path }
+                if (-not $PSCmdlet.ShouldProcess("$($p.Name) ($($p.Id))", 'Restart')) { continue }
+
+                $closed = $false
+                if (-not $Force) {
+                    if ($p.CloseMainWindow()) {
+                        $closed = $p.WaitForExit($TimeoutSec * 1000)
+                    }
                 }
+                if (-not $closed) {
+                    if ($Force) {
+                        $p | Stop-Process -Force
+                        $p.WaitForExit($TimeoutSec * 1000) | Out-Null
+                    }
+                    else {
+                        Write-Warning "$($p.Name) ($($p.Id)) did not close gracefully. Use -Force to kill it"
+                        continue
+                    }
+                }
+                if ($path) { Start-Process -FilePath $path }
             }
         }
     }
@@ -237,24 +275,3 @@ Set-Alias -Name glo -Value GitLog
 
 Function SublText {subl $args}
 Set-Alias -Name s -Value SublText
-
-# -- ArgumentCompleter ---------------------------------------------------------
-
-function Get-SSHHosts {
-    $configFile = "$env:USERPROFILE\.ssh\config"
-    if (Test-Path $configFile) {
-        Get-Content $configFile | 
-            Select-String -Pattern "^Host\s+(.+)$" | 
-            ForEach-Object { $_.Matches.Groups[1].Value.Split(' ') } |
-            Where-Object { $_ -notmatch '[*?]' } |
-            Sort-Object -Unique
-    }
-}
-
-Register-ArgumentCompleter -CommandName ssh, scp, sftp -Native -ScriptBlock {
-    param($wordToComplete, $commandAst, $cursorPosition)
-    $hosts = Get-SSHHosts
-    $hosts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
-        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
-    }
-}
