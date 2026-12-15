@@ -113,6 +113,7 @@ if ($host.Name -eq 'ConsoleHost')
             $_
             if ((++$n % 200) -eq 0 -and $sw.ElapsedMilliseconds -lt 500) { Start-Sleep -Milliseconds 40 }
         } | fzf --query="$line" --scheme=history --bind=ctrl-r:toggle-sort
+        [Console]::Write("`e[2 q")  # fzf resets cursor style on exit - re-assert
         if ($LASTEXITCODE -eq 0 -and $sel) {
             [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, "$sel")
         }
